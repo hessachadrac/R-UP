@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>R-UP v1.3 Web</title>
+  <style>
+    body { margin: 0; font: 16px system-ui; background: #edf3f8; color: #183449; }
+    header { background: #103c60; color: white; padding: 22px; }
+    main { max-width: 1050px; margin: auto; padding: 16px; }
+    section { background: white; padding: 18px; margin: 14px 0; border-radius: 12px; box-shadow: 0 2px 8px #c8d7e2; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+    label { display: block; font-size: 14px; font-weight: 600; }
+    input, select, button { box-sizing: border-box; width: 100%; padding: 10px; margin-top: 5px; border: 1px solid #a4b9ca; border-radius: 7px; font: inherit; }
+    button { color: white; background: #126ba5; border: 0; cursor: pointer; }
+    button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid orange; }
+    canvas { width: 100%; height: 250px; background: #081d30; border-radius: 9px; }
+    .note { color: #496175; font-size: 14px; line-height: 1.5; }
+    .warn { background: #fff0d7; color: #62400b; padding: 12px; border-radius: 8px; }
+    .error { color: #aa2030; font-weight: bold; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+    .stat { padding: 12px; background: #e4f2fa; border-radius: 8px; }
+    .stat strong { display: block; font-size: 19px; }
+    table { border-collapse: collapse; width: 100%; }
+    td, th { border-bottom: 1px solid #b4c8d6; text-align: left; padding: 8px; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #10202e; color: #edf5fc; }
+      section { background: #20374a; }
+      .stat { background: #30506a; }
+      .note { color: #c7d5e0; }
+      .warn { background: #634619; color: white; }
+      input, select { background: #152c3e; color: white; }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <h1>R-UP v1.3 Web</h1>
+  <p>Radiation Universal Platform | Eu-152 Kaynak Monte Carlo ve İstatistiksel Doğrulama</p>
+</header>
+<main>
+  <section>
+    <h2>1. Radyasyon kaynağı</h2>
+    <p><strong>Europium-152 (Eu-152)</strong> tek kaynak olarak tanımlanmıştır. Seçilmiş sekiz gama çizgisi otomatik kullanılır.</p>
+    <div class="grid">
+      <label>Bozunma sayısı<input id="decays" type="number" min="1" max="100000" step="1" value="10000"></label>
+      <label>Görünüm<select id="view"><option value="2">2D kesit</option><option value="3">3D perspektif</option></select></label>
+    </div>
+  </section>
+  <section>
+    <h2>2. Malzeme ve geometri</h2>
+    <div class="grid">
+      <label>Malzeme adı<input id="material" value="Su"></label>
+      <label>Kimyasal formül<input id="formula" value="H2O"></label>
+      <label>Yoğunluk (g/cm³)<input id="rho" type="number" min="0.000001" max="100" step="any" value="1"></label>
+      <label>Kalınlık (cm)<input id="thick" type="number" min="0" max="100" step="any" value="1"></label>
+      <label>Geometri<select id="shape"><option value="slab">Levha</option><option value="cylinder">Silindir kesiti</option><option value="sphere">Küre kesiti</option></select></label>
+    </div>
+    <p class="warn"><strong>Fiziksel sınır:</strong> Bu sürümde malzeme içindeki foton taşınımı henüz hesaplanmıyor. Yoğunluk ve kalınlık geometrik girişlerdir. Enerjiye bağlı doğrulanmış etkileşim kesitleri olmadan MAC, HVL, doz veya zırhlama verimliliği gösterilmeyecek.</p>
+  </section>
+  <section>
+    <h2>3. Monte Carlo ve animasyon</h2>
+    <div class="grid">
+      <button id="run" type="button">Kaynak Monte Carlo çalıştır</button>
+      <button id="play" type="button">▶ Animasyonu başlat</button>
+      <button id="export" type="button">CSV sonuç indir</button>
+    </div>
+    <p id="error" class="error" role="alert"></p>
+    <canvas id="scene" width="900" height="250" aria-label="Eu-152 kaynak fotonlarının şematik hareketi"></canvas>
+    <p class="note">Sarı çizgiler yalnızca kaynak fotonlarının temsili hareketidir. Malzemede soğurma veya saçılma hesaplanmaz. 3D görünüm perspektif çizimidir.</p>
+  </section>
+  <section>
+    <h2>4. Bilimsel sonuçlar ve doğrulama</h2>
+    <div id="stats" class="stats" aria-live="polite"></div>
+    <p></p>
+    <canvas id="chart" width="900" height="250" aria-label="Eu-152 çizgileri için Monte Carlo sayım grafiği"></canvas>
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>Enerji (keV)</th><th>Yayım (%)</th><th>Beklenen sayı</th><th>Monte Carlo</th><th>Standart sapma</th><th>z-skoru</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p class="note">Her gama çizgisi için bağımsız Bernoulli örneklemesi kullanılır. Beklenen sayı Np, standart sapma √[Np(1−p)] ve z-skoru (gözlenen−beklenen)/standart sapmadır. Gerçek bozunma kaskadı ve çizgiler arası korelasyonlar modellenmez.</p>
+    <p class="note">Eu-152 gama çizgisi referansı: JAEA Nuclide Information, ENSDF derlemesi. Bu sürüm güvenlik amaçlı zırhlama tasarımı için kullanılmamalıdır.</p>
+  </section>
+</main>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const scene = $('scene').getContext('2d');
+  const lines = [
+    { energy: 121.78, p: 0.2867 },
+    { energy: 244.70, p: 0.0758 },
+    { energy: 344.28, p: 0.2656 },
+    { energy: 411.12, p: 0.0224 },
+    { energy: 778.90, p: 0.1296 },
+    { energy: 964.08, p: 0.1465 },
+    { energy: 1112.07, p: 0.1367 },
+    { energy: 1408.01, p: 0.2107 }
+  ];
+  let result = null;
+  let rays = [];
+  let playing = false;
+  let frame = 0;
+
+  function number(id, min, max) {
+    const text = $(id).value.trim();
+    const n = Number(text);
+    if (!text || !Number.isFinite(n) || n < min || n > max) {
+      throw new Error(id + ' için geçerli sayı girin.');
+    }
+    return n;
+  }
+
+  function validate() {
+    const n = number('decays', 1, 100000);
+    if (!Number.isInteger(n)) throw new Error('Bozunma sayısı tam sayı olmalı.');
+    return { n, rho: number('rho', 0.000001, 100), thick: number('thick', 0, 100) };
+  }
+
+  function simulate() {
+    try {
+      const v = validate();
+      $('error').textContent = '';
+      const counts = lines.map(() => 0);
+      for (let i = 0; i < v.n; i++) {
+        for (let j = 0; j < lines.length; j++) {
+          if (Math.random() < lines[j].p) counts[j]++;
+        }
+      }
+      const entries = lines.map((line, i) => {
+        const expected = v.n * line.p;
+        const sd = Math.sqrt(v.n * line.p * (1 - line.p));
+        const z = sd > 0 ? (counts[i] - expected) / sd : 0;
+        return { ...line, expected, sd, z, observed: counts[i] };
+      });
+      result = { ...v, entries };
+      rays = Array.from({ length: Math.min(90, counts.reduce((a,b) => a+b,0)) }, () => ({
+        y: 18 + Math.random() * 205,
+        phase: Math.random() * 850
+      }));
+      render();
+    } catch (err) {
+      $('error').textContent = err.message;
+    }
+  }
+
+  function render() {
+    if (!result) return;
+    const total = result.entries.reduce((s,e) => s+e.observed,0);
+    const info = [
+      ['Bozunma sayısı', result.n],
+      ['Simüle edilen gama sayısı', total],
+      ['Kaynak', 'Eu-152'],
+      ['Zırhlama sonucu', 'Hesaplanmadı']
+    ];
+    $('stats').replaceChildren(...info.map(([key,value]) => {
+      const box = document.createElement('div');
+      box.className = 'stat';
+      const name = document.createElement('span');
+      const val = document.createElement('strong');
+      name.textContent = key;
+      val.textContent = value;
+      box.append(name,val);
+      return box;
+    }));
+    $('rows').replaceChildren(...result.entries.map(e => {
+      const tr = document.createElement('tr');
+      [e.energy.toFixed(2), (100*e.p).toFixed(2), e.expected.toFixed(1), e.observed, e.sd.toFixed(2), e.z.toFixed(2)].forEach(value => {
+        const td = document.createElement('td');
+        td.textContent = value;
+        tr.append(td);
+      });
+      return tr;
+    }));
+    drawChart();
+    drawScene();
+  }
+
+  function drawChart() {
+    const g = $('chart').getContext('2d');
+    g.fillStyle = '#081d30';
+    g.fillRect(0,0,900,250);
+    if (!result) return;
+    const max = Math.max(1,...result.entries.map(e => Math.max(e.expected,e.observed)));
+    result.entries.forEach((e,i) => {
+      const x = 50 + i*102;
+      g.fillStyle = '#f3d16b';
+      g.fillRect(x,215-175*e.expected/max,25,175*e.expected/max);
+      g.fillStyle = '#70c9f2';
+      g.fillRect(x+28,215-175*e.observed/max,25,175*e.observed/max);
+      g.fillStyle = 'white';
+      g.font = '12px system-ui';
+      g.fillText(Math.round(e.energy),x,235);
+    });
+    g.fillStyle = '#f3d16b';
+    g.fillText('Beklenen',50,18);
+    g.fillStyle = '#70c9f2';
+    g.fillText('Monte Carlo',135,18);
+  }
+
+  function drawScene() {
+    scene.fillStyle = '#081d30';
+    scene.fillRect(0,0,900,250);
+    const thick = Math.min(100,Math.max(0,Number($('thick').value)||0));
+    const w = Math.min(230,thick*30), left = 340;
+    const shape = $('shape').value;
+    scene.fillStyle = '#285f82';
+    scene.strokeStyle = '#76cbef';
+    scene.lineWidth = 2;
+    if (shape === 'slab') {
+      scene.fillRect(left,12,w,220);
+      scene.strokeRect(left,12,w,220);
+    } else {
+      scene.beginPath();
+      scene.ellipse(left+w/2,122,Math.max(2,w/2),shape==='sphere'?Math.max(2,w/2):105,0,0,Math.PI*2);
+      scene.fill();
+      scene.stroke();
+    }
+    if ($('view').value === '3' && shape === 'slab' && w > 0) {
+      scene.beginPath();
+      scene.moveTo(left,12); scene.lineTo(left+40,2); scene.lineTo(left+w+40,2); scene.lineTo(left+w,12);
+      scene.moveTo(left+w,12); scene.lineTo(left+w+40,2); scene.lineTo(left+w+40,222); scene.lineTo(left+w,232);
+      scene.stroke();
+    }
+    for (const ray of rays) {
+      const end = playing ? Math.min(870,(frame*4+ray.phase)%950) : 870;
+      scene.strokeStyle = '#ffe16b';
+      scene.lineWidth = 1.2;
+      scene.beginPath();
+      scene.moveTo(10,ray.y);
+      scene.lineTo(end,ray.y);
+      scene.stroke();
+    }
+    scene.fillStyle = 'white';
+    scene.font = '14px system-ui';
+    scene.fillText('Eu-152 kaynak →',10,16);
+    scene.fillText('Malzeme',left+8,245);
+  }
+
+  function tick() {
+    if (!playing) return;
+    frame++;
+    drawScene();
+    requestAnimationFrame(tick);
+  }
+
+  $('run').addEventListener('click', simulate);
+  ['view','shape'].forEach(id => $(id).addEventListener('change',drawScene));
+  $('thick').addEventListener('input',drawScene);
+  $('play').addEventListener('click', () => {
+    if (!result) simulate();
+    if (!result) return;
+    playing = !playing;
+    $('play').textContent = playing ? '⏸ Duraklat' : '▶ Animasyonu başlat';
+    if (playing) requestAnimationFrame(tick);
+  });
+  $('export').addEventListener('click', () => {
+    if (!result) simulate();
+    if (!result) return;
+    const rows = [
+      ['source','material','formula','density_g_cm3','thickness_cm','decays','energy_keV','emission_probability','expected','observed','standard_deviation','z_score'],
+      ...result.entries.map(e => ['Eu-152',$('material').value,$('formula').value,result.rho,result.thick,result.n,e.energy,e.p,e.expected,e.observed,e.sd,e.z])
+    ];
+    const csv = rows.map(row => row.map(value => '"'+String(value).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'R-UP_v1.3_Eu152_results.csv';
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url),1000);
+  });
+  drawScene();
+  drawChart();
+})();
+</script>
+</body>
+</html>
