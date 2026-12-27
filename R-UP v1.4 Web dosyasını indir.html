@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>R-UP v1.4 | Radiation Universal Platform</title>
+<style>
+:root{font:16px system-ui;background:#edf3f8;color:#17354b}*{box-sizing:border-box}body{margin:0}header{background:#103e63;color:#fff;padding:20px}main{max-width:1120px;margin:auto;padding:16px}section{background:white;border-radius:12px;padding:18px;margin:14px 0;box-shadow:0 2px 8px #c8d7e2}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}label{display:block;font-size:14px;font-weight:600}input,select,button{width:100%;padding:10px;margin-top:5px;border:1px solid #a4b9c9;border-radius:7px;font:inherit}button{background:#146ba3;color:white;border:0;cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid orange}canvas{display:block;width:100%;height:320px;background:#081c30;border-radius:9px;touch-action:none}.note{color:#496174;font-size:14px;line-height:1.5}.warn{background:#fff1d9;color:#63410d;padding:12px;border-radius:8px}.error{color:#a01e2d;font-weight:bold}.status{padding:10px;background:#e8f3fb;border-radius:8px}.pill{display:inline-block;padding:5px 10px;border-radius:20px;background:#d9eaf6;margin:3px;font-size:13px}table{border-collapse:collapse;width:100%}td,th{padding:8px;text-align:left;border-bottom:1px solid #aec3d2}@media(prefers-color-scheme:dark){:root{background:#101f2c;color:#edf5fc}section{background:#203648}.note{color:#c7d5e0}.status{background:#30516a}.pill{background:#30516a}.warn{background:#614719;color:#fff}input,select{background:#152b3b;color:#fff}}
+</style>
+</head>
+<body>
+<header><h1>R-UP v1.4 Web</h1><p>Radiation Universal Platform | Material Designer, Eu-152, and Multi-Engine Comparison</p></header>
+<main>
+<section><h2>1. Source and material</h2>
+<p><span class="pill">Europium-152 (Eu-152)</span><span class="pill">8 reference gamma lines</span><span class="pill">Browser-based</span></p>
+<div class="grid">
+<label>Material name<input id="name" value="Custom material"></label>
+<label>Chemical formula / composition note<input id="formula" value="H2O"></label>
+<label>Density (g/cm³)<input id="rho" type="number" min="0.000001" max="100" step="any" value="1"></label>
+<label>Thickness (cm)<input id="thick" type="number" min="0" max="100" step="any" value="1"></label>
+<label>Geometry<select id="shape"><option value="slab">Slab</option><option value="box">Box</option><option value="cylinder">Cylinder</option></select></label>
+<label>View<select id="view"><option value="3">3D rotating model</option><option value="2">2D rotating cross-section</option></select></label>
+<label>Zoom<input id="zoom" type="range" min="0.5" max="2.5" step="0.05" value="1"></label>
+<label>Source decays<input id="decays" type="number" min="1" max="100000" step="1" value="10000"></label>
+</div><p class="note">Drag inside the viewer to rotate. The 2D view rotates in its plane. The 3D view uses a projected, rotatable geometry model; it is not a Geant4 simulation.</p>
+</section>
+<section><h2>2. Interactive material viewer</h2>
+<canvas id="viewer" width="900" height="320" aria-label="Rotatable 2D and 3D material viewer"></canvas>
+<div class="grid"><button id="resetView" type="button">Reset view</button><button id="sourceRun" type="button">Simulate Eu-152 emissions</button><button id="download" type="button">Download results CSV</button></div>
+<p id="sourceStatus" class="status" aria-live="polite">Source simulation has not been run.</p>
+</section>
+<section><h2>3. LAC vs. photon energy</h2>
+<p class="warn"><strong>Scientific data requirement:</strong> The linear attenuation coefficient is calculated as LAC(E) = density × MAC(E). R-UP does not ask you to enter MAC values manually. To avoid invented physics, this version accepts a verified, source-labelled CSV dataset. Automatic cross-section generation is not yet implemented.</p>
+<p class="note">CSV format: <code>energy_MeV,source,MAC_cm2_g</code>. Allowed source labels: XCOM, Phy-X/PSD, Geant4, R-UP. Values must be non-negative. The plot will use the current material density. Each source is displayed separately, without implying that the platforms are already connected.</p>
+<div class="grid"><label>Import verified comparison data<input id="file" type="file" accept=".csv,text/csv"></label><button id="clear" type="button">Clear imported data</button><button id="exportLac" type="button">Download LAC comparison CSV</button></div>
+<p id="dataStatus" class="status" aria-live="polite">No verified attenuation dataset loaded. LAC chart is intentionally empty.</p>
+<p id="error" class="error" role="alert"></p>
+<canvas id="chart" width="900" height="320" aria-label="LAC as a function of photon energy"></canvas>
+<div style="overflow-x:auto"><table><thead><tr><th>Energy (MeV)</th><th>Source</th><th>LAC (cm⁻¹)</th></tr></thead><tbody id="lacRows"></tbody></table></div>
+</section>
+<section><h2>4. Engine integration roadmap</h2>
+<table><thead><tr><th>Engine</th><th>Current capability</th><th>Next integration step</th></tr></thead><tbody>
+<tr><td>XCOM</td><td>Import and compare attributed data</td><td>Licensed/reference data pipeline</td></tr>
+<tr><td>Phy-X/PSD</td><td>Import and compare attributed data</td><td>Documented output adapter</td></tr>
+<tr><td>Geant4</td><td>Import and compare attributed results</td><td>Remote simulation service and validation</td></tr>
+<tr><td>R-UP</td><td>Eu-152 source emission sampling and geometry viewer</td><td>Independent photon transport and uncertainty model</td></tr>
+</tbody></table>
+<p class="note">No direct XCOM, Phy-X/PSD, or Geant4 connection is claimed. GitHub Pages hosts this front end only; server-side Monte Carlo execution needs separate infrastructure. Data source names are provenance labels, not evidence of live integration.</p>
+</section>
+</main>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const viewer = $('viewer'), vg = viewer.getContext('2d');
+  const chart = $('chart'), cg = chart.getContext('2d');
+  const lines = [
+    [121.78,.2867],[244.70,.0758],[344.28,.2656],[411.12,.0224],
+    [778.90,.1296],[964.08,.1465],[1112.07,.1367],[1408.01,.2107]
+  ];
+  const colors = {'XCOM':'#ffe16b','Phy-X/PSD':'#68d7f5','Geant4':'#f59ac8','R-UP':'#7ae4a4'};
+  let angleX=.3, angleY=.5, angle2=0, drag=null, data=[], emitted=null;
+
+  function number(id,min,max) {
+    const text=$(id).value.trim(),n=Number(text);
+    if(!text||!Number.isFinite(n)||n<min||n>max) throw Error('Invalid '+id+' value.');
+    return n;
+  }
+  function drawViewer() {
+    vg.fillStyle='#081c30';vg.fillRect(0,0,900,320);
+    const thick=Math.max(0,Math.min(100,Number($('thick').value)||0));
+    const zoom=Number($('zoom').value)||1;
+    const depth=Math.max(2,Math.min(150,thick*22));
+    const shape=$('shape').value;
+    vg.strokeStyle='#75d5ff';vg.fillStyle='rgba(54,159,206,.28)';vg.lineWidth=2;
+    if($('view').value==='2') {
+      const w=shape==='slab'?Math.max(2,depth):150,h=170;
+      const corners=[[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]].map(([x,y])=>{
+        const a=angle2;return [450+zoom*(x*Math.cos(a)-y*Math.sin(a)),160+zoom*(x*Math.sin(a)+y*Math.cos(a))];
+      });
+      vg.beginPath();corners.forEach(([x,y],i)=>i?vg.lineTo(x,y):vg.moveTo(x,y));vg.closePath();vg.fill();vg.stroke();
+    } else {
+      const w=shape==='slab'?depth:155,h=160,d=shape==='slab'?175:depth;
+      const verts=[];
+      for(const x of [-w/2,w/2])for(const y of [-h/2,h/2])for(const z of [-d/2,d/2]){
+        const xx=x*Math.cos(angleY)+z*Math.sin(angleY);
+        const zz=-x*Math.sin(angleY)+z*Math.cos(angleY);
+        const yy=y*Math.cos(angleX)-zz*Math.sin(angleX);
+        const z2=y*Math.sin(angleX)+zz*Math.cos(angleX);
+        const factor=500/(500+z2);
+        verts.push([450+xx*zoom*factor,160+yy*zoom*factor]);
+      }
+      const edges=[[0,1],[0,2],[0,4],[1,3],[1,5],[2,3],[2,6],[3,7],[4,5],[4,6],[5,7],[6,7]];
+      vg.beginPath();for(const [a,b] of edges){vg.moveTo(...verts[a]);vg.lineTo(...verts[b]);}vg.stroke();
+      if(shape==='cylinder') {vg.fillStyle='white';vg.font='13px system-ui';vg.fillText('Cylinder bounding geometry preview',18,295);}
+    }
+    vg.fillStyle='white';vg.font='15px system-ui';vg.fillText('Material: '+$('name').value,16,24);
+    vg.fillText('Thickness: '+thick+' cm',16,46);
+    vg.fillText('Eu-152 source →',16,76);
+    vg.fillText('Drag to rotate',735,295);
+  }
+  viewer.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};viewer.setPointerCapture(e.pointerId);});
+  viewer.addEventListener('pointermove',e=>{
+    if(!drag)return;
+    const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+    if($('view').value==='2')angle2+=dx*.012;else{angleY+=dx*.012;angleX+=dy*.012;}
+    drag={x:e.clientX,y:e.clientY};drawViewer();
+  });
+  viewer.addEventListener('pointerup',()=>drag=null);
+  viewer.addEventListener('pointercancel',()=>drag=null);
+  $('resetView').addEventListener('click',()=>{angleX=.3;angleY=.5;angle2=0;$('zoom').value=1;drawViewer();});
+  ['thick','name','shape','view','zoom'].forEach(id=>$(id).addEventListener('input',drawViewer));
+
+  $('sourceRun').addEventListener('click',()=>{
+    try {
+      const n=number('decays',1,100000);
+      if(!Number.isInteger(n))throw Error('Decay count must be an integer.');
+      const counts=lines.map(()=>0);
+      for(let i=0;i<n;i++)for(let j=0;j<lines.length;j++)if(Math.random()<lines[j][1])counts[j]++;
+      emitted={n,counts};
+      $('sourceStatus').textContent='Simulated '+n+' decays. Selected gamma lines produced '+counts.reduce((a,b)=>a+b,0)+' photons. Shield attenuation was not simulated.';
+      $('error').textContent='';
+    } catch(err){$('error').textContent=err.message;}
+  });
+
+  function drawChart() {
+    cg.fillStyle='#081c30';cg.fillRect(0,0,900,320);
+    cg.strokeStyle='#9bb5c7';cg.beginPath();cg.moveTo(80,20);cg.lineTo(80,275);cg.lineTo(865,275);cg.stroke();
+    cg.fillStyle='white';cg.font='15px system-ui';cg.fillText('LAC (cm⁻¹)',85,17);cg.fillText('Photon energy (MeV)',680,307);
+    if(!data.length){cg.fillText('Import verified energy-dependent data to plot LAC.',210,155);return;}
+    const rho=Number($('rho').value),energies=data.map(r=>r.energy),vals=data.map(r=>r.mac*rho);
+    const xmin=Math.min(...energies),xmax=Math.max(...energies),ymax=Math.max(...vals,1e-12);
+    const xx=e=>xmax===xmin?450:80+765*(e-xmin)/(xmax-xmin),yy=v=>275-235*v/ymax;
+    for(const source of Object.keys(colors)){
+      const rows=data.filter(r=>r.source===source).sort((a,b)=>a.energy-b.energy);
+      if(!rows.length)continue;
+      cg.strokeStyle=colors[source];cg.fillStyle=colors[source];cg.lineWidth=2;cg.beginPath();
+      rows.forEach((r,i)=>{const x=xx(r.energy),y=yy(r.mac*rho);if(i)cg.lineTo(x,y);else cg.moveTo(x,y);});cg.stroke();
+      rows.forEach(r=>{cg.beginPath();cg.arc(xx(r.energy),yy(r.mac*rho),3,0,Math.PI*2);cg.fill();});
+    }
+    let i=0;for(const source of Object.keys(colors))if(data.some(r=>r.source===source)){
+      cg.fillStyle=colors[source];cg.fillText(source,115+i*170,300);i++;
+    }
+    cg.fillStyle='white';cg.fillText('Max '+ymax.toPrecision(4),85,38);
+  }
+  function refreshTable(){
+    const rho=Number($('rho').value);
+    $('lacRows').replaceChildren(...data.slice().sort((a,b)=>a.energy-b.energy).map(r=>{
+      const tr=document.createElement('tr');
+      [r.energy.toPrecision(6),r.source,(r.mac*rho).toPrecision(7)].forEach(v=>{
+        const td=document.createElement('td');td.textContent=v;tr.append(td);
+      });return tr;
+    }));
+    drawChart();
+  }
+  $('rho').addEventListener('input',()=>{
+    try{number('rho',.000001,100);$('error').textContent='';refreshTable();}
+    catch(err){$('error').textContent=err.message;}
+  });
+  $('file').addEventListener('change',async()=>{
+    try {
+      const file=$('file').files[0];if(!file)return;
+      const rows=(await file.text()).trim().split(/\r?\n/);
+      if(rows.shift().trim().toLowerCase()!=='energy_mev,source,mac_cm2_g')throw Error('Expected CSV header: energy_MeV,source,MAC_cm2_g');
+      const parsed=rows.filter(x=>x.trim()).map(line=>{
+        const cells=line.split(',').map(x=>x.trim());
+        if(cells.length!==3)throw Error('Each CSV row must contain 3 fields.');
+        const energy=Number(cells[0]),mac=Number(cells[2]),source=cells[1];
+        if(!cells[0]||!cells[2]||!Number.isFinite(energy)||energy<=0||!Number.isFinite(mac)||mac<0||!(source in colors))throw Error('Invalid energy, source or coefficient.');
+        return {energy,source,mac};
+      });
+      if(!parsed.length||parsed.length>2000)throw Error('Dataset must contain 1 to 2000 valid rows.');
+      data=parsed;number('rho',.000001,100);
+      $('error').textContent='';$('dataStatus').textContent=data.length+' attributed rows loaded. No source is treated as a live connection.';
+      refreshTable();
+    }catch(err){$('error').textContent=err.message;}
+  });
+  $('clear').addEventListener('click',()=>{data=[];$('file').value='';$('dataStatus').textContent='No verified attenuation dataset loaded.';refreshTable();});
+  function save(name,rows){
+    const csv=rows.map(row=>row.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+    const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+  $('exportLac').addEventListener('click',()=>{
+    if(!data.length){$('error').textContent='Load a dataset first.';return;}
+    const rho=Number($('rho').value);
+    save('R-UP_LAC_comparison.csv',[['energy_MeV','source','density_g_cm3','LAC_cm_inv'],...data.map(r=>[r.energy,r.source,rho,r.mac*rho])]);
+  });
+  $('download').addEventListener('click',()=>{
+    if(!emitted){$('error').textContent='Run Eu-152 source simulation first.';return;}
+    save('R-UP_Eu152_emissions.csv',[['energy_keV','emission_probability_per_decay','simulated_decays','observed_photons'],...lines.map((r,i)=>[r[0],r[1],emitted.n,emitted.counts[i]])]);
+  });
+  drawViewer();drawChart();
+})();
+</script>
+</body></html>
