@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="tr">
+<head><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>R-UP v1.1 Web</title>
+<style>
+body{margin:0;font:16px system-ui;background:#edf3f8;color:#183449}header{background:#103c60;color:white;padding:20px}main{max-width:1050px;margin:auto;padding:16px}section{background:white;border-radius:12px;padding:18px;margin:14px 0;box-shadow:0 2px 9px #c8d7e2}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}label{display:block;font-weight:600;font-size:14px}input,select,button{box-sizing:border-box;width:100%;padding:10px;margin-top:5px;border:1px solid #a0b6c9;border-radius:7px;font:inherit}button{background:#156ba5;color:white;cursor:pointer;border:0}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid orange}canvas{width:100%;height:260px;background:#081c30;border-radius:8px}.note{color:#496173;font-size:14px;line-height:1.5}.error{color:#b11c29;font-weight:700}table{border-collapse:collapse;width:100%}td,th{padding:8px;text-align:left;border-bottom:1px solid #b4c8d6}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}.stat{background:#e6f3fb;padding:12px;border-radius:8px}.stat strong{display:block;font-size:20px}@media(prefers-color-scheme:dark){body{background:#10202e;color:#edf5fa}section{background:#20374a}.stat{background:#304d61}.note{color:#c7d5e1}input,select{background:#142b3c;color:white}}
+</style>
+</head>
+<body>
+<header><h1>R-UP v1.1 Web</h1><p>Radiation Universal Platform | Çoklu Enerji ve Monte Carlo Geçiş Analizi</p></header>
+<main>
+<section><h2>1. Malzeme ve foton kaynağı</h2>
+<div class="grid">
+<label>Malzeme adı<input id="material" value="Özel malzeme"></label>
+<label>Yoğunluk (g/cm³)<input id="rho" type="number" value="1" min="0.000001" max="100" step="any"></label>
+<label>Kalınlık (cm)<input id="thick" type="number" value="1" min="0" max="100" step="any"></label>
+<label>Foton geçmişi / enerji<input id="n" type="number" value="10000" min="1" max="100000" step="1"></label>
+<label>Enerji modu<select id="mode"><option value="single">Tek enerji</option><option value="list">Çoklu enerji listesi</option><option value="range">Enerji aralığı</option></select></label>
+<label>Tek enerji (MeV)<input id="single" type="number" value="2" min="0.001" step="any"></label>
+<label>Enerji listesi (MeV, virgülle)<input id="list" value="1.5,2,3,5,10"></label>
+<label>Aralık başlangıcı (MeV)<input id="start" type="number" value="1.5" min="0.001" step="any"></label>
+<label>Aralık bitişi (MeV)<input id="end" type="number" value="10" min="0.001" step="any"></label>
+<label>Nokta sayısı<input id="points" type="number" value="10" min="2" max="100" step="1"></label>
+<label>Aralık ölçeği<select id="spacing"><option value="linear">Doğrusal</option><option value="log">Logaritmik</option></select></label>
+</div></section>
+<section><h2>2. Enerjiye bağlı fizik verileri</h2>
+<p class="note">CSV başlığı tam olarak <code>energy_MeV,photo,compton,rayleigh,pair</code> olmalıdır. Katsayılar cm²/g birimindedir. Bilimsel olarak doğrulanmış verileri kendiniz yükleyin. Sistem katsayı uydurmaz, tablo aralığı dışında hesaplama yapmaz.</p>
+<div class="grid"><label>CSV dosyası<input id="file" type="file" accept=".csv,text/csv"></label><label>Veri kaynağı<input id="source" value="Kullanıcı verisi (doğrulanmadı)"></label><button id="clear" type="button">Tabloyu kaldır</button></div>
+<p id="status" class="note">Henüz katsayı tablosu yüklenmedi.</p>
+<p class="note">Yalnızca programı denemek için aşağıdaki sentetik test tablosunu kullanabilirsin. Bu değerler fiziksel referans verisi değildir.</p>
+<button id="demo" type="button">Sentetik test tablosunu yükle</button>
+<p id="error" class="error" role="alert"></p></section>
+<section><h2>3. Hesaplama ve dinamik görünüm</h2>
+<div class="grid"><button id="run" type="button">Monte Carlo hesapla</button><button id="play" type="button">▶ Animasyonu başlat</button><button id="export" type="button">CSV sonuç indir</button><label>Görünüm<select id="view"><option value="2">2D kesit</option><option value="3">3D perspektif</option></select></label></div>
+<p></p><canvas id="scene" width="900" height="260" aria-label="Fotonların malzemeden geçişinin şematik animasyonu"></canvas>
+<p class="note">Sarı: etkileşmeden geçen; turuncu: ilk etkileşime uğrayan. Görsel örnekleme yalnızca seçilen ilk enerji içindir. 3D perspektif hacimsel taşınım değildir.</p></section>
+<section><h2>4. Enerjiye bağlı sonuçlar</h2>
+<div id="stats" class="stats" aria-live="polite"></div><p></p>
+<canvas id="chart" width="900" height="260" aria-label="Enerjiye bağlı geçirgenlik grafiği"></canvas>
+<div style="overflow-x:auto"><table id="results"><thead><tr><th>Enerji (MeV)</th><th>MAC (cm²/g)</th><th>Teorik T (%)</th><th>MC T (%)</th><th>Standart hata (yüzde puan)</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="note">Model: monoenerjik dar demet, homojen levha, ilk-etkileşim geçişi. T = exp(−ρ × MAC × x). Monte Carlo geçişleri Bernoulli örneklemesiyle hesaplanır. Compton sonrası enerji değişimi, saçılma yönü, ikincil parçacıklar ve enerji birikimi hesaplanmaz. MCNP/Geant4 entegrasyonu yoktur.</p></section>
+</main>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const ctx = $('scene').getContext('2d');
+  let table = null, results = [], rays = [], running = false, frame = 0;
+
+  function numeric(id, min, max) {
+    const text = $(id).value.trim(), value = Number(text);
+    if (!text || !Number.isFinite(value) || value < min || value > max) {
+      throw new Error(id + ': geçerli bir sayı girin (' + min + '–' + max + ').');
+    }
+    return value;
+  }
+
+  function validateRows(rows) {
+    if (rows.length < 2 || rows.some(r => r.length !== 5 || r.some(x => !Number.isFinite(x) || x < 0))) throw new Error('En az iki geçerli satır gerekiyor.');
+    rows.sort((a,b) => a[0]-b[0]);
+    if (rows[0][0] <= 0 || rows.some((r,i) => i && r[0] === rows[i-1][0])) throw new Error('Enerji değerleri pozitif ve benzersiz olmalı.');
+    if (rows.some(r => r[0] < 1.022 && r[4] > 0)) throw new Error('1,022 MeV altında çift oluşumu sıfır olmalı.');
+    return rows;
+  }
+
+  function readCSV(text) {
+    const lines = text.trim().split(/\r?\n/);
+    const head = lines.shift().split(',').map(x => x.trim().toLowerCase()).join(',');
+    if (head !== 'energy_mev,photo,compton,rayleigh,pair') throw new Error('CSV başlığı hatalı.');
+    return validateRows(lines.filter(x => x.trim()).map(x => x.split(',').map(y => Number(y.trim()))));
+  }
+
+  $('file').addEventListener('change', async () => {
+    try {
+      if (!$('file').files[0]) return;
+      table = readCSV(await $('file').files[0].text());
+      $('status').textContent = table.length + ' enerji noktası yüklendi: ' + table[0][0] + '–' + table.at(-1)[0] + ' MeV.';
+      $('error').textContent = '';
+      results = [];
+    } catch (err) { table = null; $('error').textContent = err.message; }
+  });
+  $('demo').addEventListener('click', () => {
+    table = validateRows([[1.5,.012,.05,.006,.002],[2,.01,.046,.005,.005],[3,.008,.042,.004,.01],[5,.005,.038,.003,.018],[10,.003,.034,.002,.025]]);
+    $('source').value = 'SENTETİK TEST VERİSİ - BİLİMSEL DEĞİL';
+    $('status').textContent = '5 sentetik test noktası yüklendi (1,5–10 MeV).';
+    $('error').textContent = '';
+    results = [];
+  });
+  $('clear').addEventListener('click', () => {
+    table = null; results = []; $('file').value = '';
+    $('status').textContent = 'Henüz katsayı tablosu yüklenmedi.';
+    $('rows').replaceChildren(); $('stats').replaceChildren();
+    drawChart(); drawScene();
+  });
+
+  function energies() {
+    const mode = $('mode').value;
+    if (mode === 'single') return [numeric('single',.001,100000)];
+    if (mode === 'list') {
+      const parts = $('list').value.split(',');
+      if (parts.length > 100 || parts.some(p => !p.trim() || !Number.isFinite(Number(p)) || Number(p) <= 0)) throw new Error('En fazla 100 pozitif enerji girin.');
+      return parts.map(Number);
+    }
+    const a=numeric('start',.001,100000), b=numeric('end',.001,100000), n=numeric('points',2,100);
+    if (!Number.isInteger(n) || b<=a) throw new Error('Bitiş başlangıçtan büyük olmalı; nokta sayısı tam sayı olmalı.');
+    return Array.from({length:n},(_,i) => $('spacing').value==='log' ? a*Math.pow(b/a,i/(n-1)) : a+(b-a)*i/(n-1));
+  }
+
+  function coefficients(e) {
+    if (!table) throw new Error('Önce doğrulanmış CSV veya sentetik test tablosu yükleyin.');
+    if (e < table[0][0] || e > table.at(-1)[0]) throw new Error(e.toPrecision(5) + ' MeV tablo aralığının dışında.');
+    const exact = table.find(r => r[0] === e);
+    if (exact) return exact.slice(1);
+    for (let i=1;i<table.length;i++) {
+      if (e < table[i][0]) {
+        const a=table[i-1],b=table[i],t=(e-a[0])/(b[0]-a[0]);
+        return [1,2,3,4].map(j=>a[j]+t*(b[j]-a[j]));
+      }
+    }
+    throw new Error('Interpolasyon başarısız.');
+  }
+
+  function calculate() {
+    try {
+      const rho=numeric('rho',.000001,100), x=numeric('thick',0,100), n=numeric('n',1,100000);
+      if (!Number.isInteger(n)) throw new Error('Foton sayısı tam sayı olmalı.');
+      const list=energies();
+      const computed=[];
+      for (const e of list) {
+        const parts=coefficients(e);
+        if (e<1.022 && parts[3]>0) throw new Error('Çift oluşumu eşiği ihlal edildi.');
+        const mac=parts.reduce((a,b)=>a+b,0),T=Math.exp(-rho*mac*x);
+        let passed=0;
+        for(let i=0;i<n;i++) if(Math.random()<T) passed++;
+        const mc=passed/n, se=Math.sqrt(mc*(1-mc)/n);
+        computed.push({e,mac,T,mc,se,passed,n,x,rho});
+      }
+      results=computed;
+      $('error').textContent='';
+      const first=results[0];
+      const items=[['Enerji noktası',results.length],['İlk enerji',first.e.toPrecision(6)+' MeV'],['İlk MAC',first.mac.toPrecision(6)+' cm²/g'],['İlk LAC',(first.mac*first.rho).toPrecision(6)+' cm⁻¹'],['İlk MC geçirgenliği',(first.mc*100).toFixed(3)+' %']];
+      $('stats').replaceChildren(...items.map(([k,v])=>{
+        const div=document.createElement('div'),a=document.createElement('span'),b=document.createElement('strong');
+        div.className='stat';a.textContent=k;b.textContent=v;div.append(a,b);return div;
+      }));
+      $('rows').replaceChildren(...results.map(r=>{
+        const tr=document.createElement('tr');
+        [r.e.toPrecision(6),r.mac.toPrecision(6),(r.T*100).toFixed(3),(r.mc*100).toFixed(3),(r.se*100).toFixed(3)].forEach(v=>{
+          const td=document.createElement('td');td.textContent=v;tr.append(td);
+        });return tr;
+      }));
+      makeRays();drawScene();drawChart();
+    } catch(err) { $('error').textContent=err.message; }
+  }
+
+  function makeRays() {
+    const r=results[0];if(!r){rays=[];return;}
+    rays=Array.from({length:Math.min(100,r.n)},()=>({y:25+Math.random()*205,pass:Math.random()<r.T,phase:Math.random()*900,stop:Math.random()}));
+  }
+  function drawScene() {
+    ctx.fillStyle='#081c30';ctx.fillRect(0,0,900,260);
+    if(!results.length)return;
+    const width=Math.min(220,Math.max(0,results[0].x*30)),left=330;
+    ctx.fillStyle='#286080';ctx.fillRect(left,12,width,230);
+    ctx.strokeStyle='#75c8ed';ctx.strokeRect(left,12,width,230);
+    if($('view').value==='3'&&width>0){ctx.beginPath();ctx.moveTo(left,12);ctx.lineTo(left+35,2);ctx.lineTo(left+width+35,2);ctx.lineTo(left+width,12);ctx.moveTo(left+width,12);ctx.lineTo(left+width+35,2);ctx.lineTo(left+width+35,232);ctx.lineTo(left+width,242);ctx.stroke();}
+    for(const ray of rays){
+      const stop=ray.pass?870:left+ray.stop*width;
+      const end=Math.min(stop,running?(frame*4+ray.phase)%950:900);
+      ctx.strokeStyle=ray.pass?'#ffe16b':'#ff9868';ctx.beginPath();ctx.moveTo(8,ray.y);ctx.lineTo(Math.max(8,end),ray.y);ctx.stroke();
+    }
+    ctx.fillStyle='white';ctx.font='14px system-ui';ctx.fillText('Foton kaynağı →',10,18);ctx.fillText('Zırh',left+8,255);
+  }
+  function drawChart() {
+    const g=$('chart').getContext('2d');g.fillStyle='#081c30';g.fillRect(0,0,900,260);
+    if(!results.length)return;
+    const xs=results.map(r=>r.e),lo=Math.min(...xs),hi=Math.max(...xs),xx=e=>hi===lo?450:65+780*(e-lo)/(hi-lo),yy=t=>225-195*t;
+    g.strokeStyle='#9bb4c6';g.beginPath();g.moveTo(65,18);g.lineTo(65,225);g.lineTo(850,225);g.stroke();
+    for(const [key,color] of [['T','#ffe16b'],['mc','#6ce0a5']]){
+      g.strokeStyle=color;g.lineWidth=2;g.beginPath();results.forEach((r,i)=>{if(i)g.lineTo(xx(r.e),yy(r[key]));else g.moveTo(xx(r.e),yy(r[key]));});g.stroke();
+    }
+    g.fillStyle='white';g.font='14px system-ui';g.fillText('Geçirgenlik (%)',70,16);g.fillText('Enerji (MeV)',730,250);
+    g.fillStyle='#ffe16b';g.fillText('Teorik',265,16);g.fillStyle='#6ce0a5';g.fillText('Monte Carlo',335,16);
+  }
+  function tick(){if(!running)return;frame++;drawScene();requestAnimationFrame(tick);}
+  $('run').addEventListener('click',calculate);
+  $('view').addEventListener('change',drawScene);
+  $('play').addEventListener('click',()=>{
+    if(!results.length)calculate();if(!results.length)return;
+    running=!running;$('play').textContent=running?'⏸ Duraklat':'▶ Animasyonu başlat';
+    if(running)requestAnimationFrame(tick);
+  });
+  $('export').addEventListener('click',()=>{
+    if(!results.length)calculate();if(!results.length)return;
+    const rows=[['material','source','energy_MeV','MAC_cm2_g','theoretical_T','MC_T','SE','passed','histories'],...results.map(r=>[$('material').value,$('source').value,r.e,r.mac,r.T,r.mc,r.se,r.passed,r.n])];
+    const csv=rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+    const a=document.createElement('a');a.href=url;a.download='R-UP_v1.1_results.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  });
+  drawScene();drawChart();
+})();
+</script>
+</body>
+</html>
