@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="tr"><head><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>R-UP v1.2 Web</title>
+<style>
+body{margin:0;font:16px system-ui;background:#edf3f8;color:#17354b}header{background:#103e63;color:white;padding:20px}main{max-width:1050px;margin:auto;padding:16px}section{background:white;border-radius:12px;padding:18px;margin:14px 0;box-shadow:0 2px 9px #c8d7e2}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}label{display:block;font-size:14px;font-weight:600}input,select,button{box-sizing:border-box;width:100%;padding:10px;margin-top:5px;border:1px solid #9cb2c5;border-radius:7px;font:inherit}button{background:#126da7;color:white;border:0;cursor:pointer}button:focus-visible,input:focus-visible{outline:3px solid orange}canvas{display:block;width:100%;height:260px;background:#081c30;border-radius:10px}.note{color:#496174;font-size:14px;line-height:1.5}.warn{background:#fff1d9;padding:12px;border-radius:8px;color:#65400a}.error{color:#aa1b2b;font-weight:700}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #a9bfce;text-align:left;padding:8px}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.stat{padding:12px;background:#e4f2fa;border-radius:8px}.stat strong{display:block;font-size:20px}@media(prefers-color-scheme:dark){body{background:#10202e;color:#edf5fc}section{background:#20374a}.stat{background:#30506a}.note{color:#c7d7e2}.warn{background:#634619;color:white}input,select{background:#152c3e;color:white}}
+</style></head><body>
+<header><h1>R-UP v1.2 Web</h1><p>Radiation Universal Platform | Eu-152 Kaynak ve Malzeme Tasarımı</p></header>
+<main>
+<section><h2>1. Radyasyon kaynağı</h2><p><strong>Europium-152 (Eu-152)</strong> sabit kaynak olarak seçilmiştir. Foton enerjileri otomatik tanımlanır.</p>
+<p class="note">Aşağıdaki çizgiler Eu-152'nin seçilmiş başlıca gama çizgileridir. Yüzdeler bozunma başına foton yayım olasılıklarıdır; toplamları %100 olmak zorunda değildir. Spektrum örneklemesi, yalnızca bu seçili çizgiler arasında normalize edilmiştir.</p>
+<div class="grid"><label>Simüle edilecek bozunma sayısı<input id="decays" type="number" min="1" max="100000" step="1" value="10000"></label><label>Görünüm<select id="view"><option value="2">2D kesit</option><option value="3">3D perspektif</option></select></label></div></section>
+<section><h2>2. Malzeme tasarımı</h2><div class="grid">
+<label>Malzeme adı<input id="material" value="Özel malzeme"></label>
+<label>Kimyasal formül (kayıt amaçlı)<input id="formula" value="H2O"></label>
+<label>Yoğunluk (g/cm³)<input id="density" type="number" min="0.000001" max="100" step="any" value="1"></label>
+<label>Kalınlık (cm)<input id="thickness" type="number" min="0" max="100" step="any" value="1"></label>
+<label>Geometri<select id="shape"><option value="slab">Levha</option><option value="cylinder">Silindir kesiti (şematik)</option><option value="sphere">Küre kesiti (şematik)</option></select></label>
+</div><p class="warn"><strong>Bilimsel dürüstlük:</strong> Bu sürümde malzemeye ait doğrulanmış enerjiye bağlı foton kesit kütüphanesi henüz yoktur. Bu nedenle MAC, LAC, HVL, doz veya zırhlama verimliliği için sayısal sonuç üretilmez. Yalnızca yoğunluk ve kalınlıktan güvenilir zayıflatma hesaplanamaz.</p></section>
+<section><h2>3. Eu-152 emisyon simülasyonu</h2><div class="grid"><button id="run" type="button">Kaynak Monte Carlo çalıştır</button><button id="play" type="button">▶ Animasyonu başlat</button><button id="csv" type="button">Sonuçları CSV indir</button></div><p id="error" class="error" role="alert"></p><p></p>
+<canvas id="scene" width="900" height="260" aria-label="Eu-152 fotonlarının zırha yöneliminin şematik gösterimi"></canvas><p class="note">Sarı çizgiler kaynak fotonlarını temsil eder. Zırhın içinde etkileşim veya soğurma modellenmez. 3D görünüm perspektif çizimidir.</p></section>
+<section><h2>4. Kaynak spektrumu ve sonuçlar</h2><div id="stats" class="stats" aria-live="polite"></div><p></p><canvas id="chart" width="900" height="260" aria-label="Eu-152 gama emisyon enerjileri ve simüle edilen sayımlar"></canvas>
+<div style="overflow-x:auto"><table><thead><tr><th>Enerji (keV)</th><th>Yayım olasılığı (%)</th><th>Simüle edilen foton</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="note">Kaynak verisi: JAEA Nuclide Information, ENSDF temelli Eu-152 güçlü gama çizgileri ve yayımlanmış ana çizgi verileri. Seçilen çizgiler: 121,78; 244,70; 344,28; 411,12; 778,90; 964,08; 1112,07; 1408,01 keV. Bu, tam bozunma zinciri veya dedektör cevabı simülasyonu değildir.</p></section>
+</main>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const scene = $('scene').getContext('2d');
+  const lines = [
+    {energy:121.78,p:28.67}, {energy:244.70,p:7.58},
+    {energy:344.28,p:26.56}, {energy:411.12,p:2.24},
+    {energy:778.90,p:12.96}, {energy:964.08,p:14.65},
+    {energy:1112.07,p:13.67}, {energy:1408.01,p:21.07}
+  ];
+  let counts = [], histories = 0, rays = [], playing = false, frame = 0;
+  function number(id,min,max) {
+    const text = $(id).value.trim(), n = Number(text);
+    if (!text || !Number.isFinite(n) || n < min || n > max) throw Error(id + ' için geçerli değer girin.');
+    return n;
+  }
+  function validate() {
+    const n = number('decays',1,100000);
+    if (!Number.isInteger(n)) throw Error('Bozunma sayısı tam sayı olmalı.');
+    return {n, density:number('density',.000001,100), thickness:number('thickness',0,100)};
+  }
+  function run() {
+    try {
+      const v = validate();
+      $('error').textContent = '';
+      counts = lines.map(() => 0);
+      for (let i=0;i<v.n;i++) {
+        // Each line is sampled as a Bernoulli emission per decay.
+        // Correlations and cascades between lines are not represented.
+        lines.forEach((line,j) => { if (Math.random() < line.p/100) counts[j]++; });
+      }
+      histories = v.n;
+      rays = Array.from({length:Math.min(90,counts.reduce((a,b)=>a+b,0))},() => ({y:20+Math.random()*215,phase:Math.random()*850}));
+      const total = counts.reduce((a,b)=>a+b,0);
+      const info = [['Bozunma sayısı',histories],['Seçili çizgilerde üretilen foton',total],['Kaynak','Eu-152'],['Zırhlama sonucu','Hesaplanmadı']];
+      $('stats').replaceChildren(...info.map(([k,val]) => {
+        const box=document.createElement('div'),a=document.createElement('span'),b=document.createElement('strong');
+        box.className='stat';a.textContent=k;b.textContent=val;box.append(a,b);return box;
+      }));
+      $('rows').replaceChildren(...lines.map((line,i) => {
+        const tr=document.createElement('tr');
+        [line.energy.toFixed(2),line.p.toFixed(2),counts[i]].forEach(value=>{
+          const td=document.createElement('td');td.textContent=value;tr.append(td);
+        });return tr;
+      }));
+      drawScene();drawChart();
+    } catch(err) { $('error').textContent=err.message; }
+  }
+  function drawScene() {
+    scene.fillStyle='#081c30';scene.fillRect(0,0,900,260);
+    const thickness = Math.max(0,Math.min(100,Number($('thickness').value)||0));
+    const w = Math.min(220,thickness*30),left=340,shape=$('shape').value;
+    scene.fillStyle='#286585';scene.strokeStyle='#75cbed';scene.lineWidth=2;
+    if(shape==='slab') { scene.fillRect(left,12,w,228);scene.strokeRect(left,12,w,228); }
+    else {scene.beginPath();scene.ellipse(left+w/2,126,Math.max(2,w/2),shape==='sphere'?Math.max(2,w/2):110,0,0,Math.PI*2);scene.fill();scene.stroke();}
+    if($('view').value==='3' && shape==='slab' && w>0) {
+      scene.beginPath();scene.moveTo(left,12);scene.lineTo(left+40,2);scene.lineTo(left+w+40,2);scene.lineTo(left+w,12);scene.moveTo(left+w,12);scene.lineTo(left+w+40,2);scene.lineTo(left+w+40,230);scene.lineTo(left+w,240);scene.stroke();
+    }
+    for(const ray of rays) {
+      const end = playing ? Math.min(870,(frame*4+ray.phase)%950) : 870;
+      scene.strokeStyle='#ffe16b';scene.lineWidth=1.2;scene.beginPath();scene.moveTo(10,ray.y);scene.lineTo(end,ray.y);scene.stroke();
+    }
+    scene.fillStyle='white';scene.font='14px system-ui';scene.fillText('Eu-152 kaynak →',12,17);scene.fillText('Malzeme',left+8,255);
+  }
+  function drawChart() {
+    const g=$('chart').getContext('2d');g.fillStyle='#081c30';g.fillRect(0,0,900,260);
+    if(!histories)return;
+    const max=Math.max(...counts,1);
+    lines.forEach((line,i)=>{
+      const x=55+i*101,h=185*counts[i]/max;
+      g.fillStyle='#70c7f1';g.fillRect(x,225-h,55,h);
+      g.fillStyle='white';g.font='12px system-ui';g.fillText(Math.round(line.energy)+'',x,243);
+    });
+    g.fillStyle='white';g.font='14px system-ui';g.fillText('Simüle edilen foton sayıları',50,20);
+  }
+  function tick(){if(!playing)return;frame++;drawScene();requestAnimationFrame(tick);}
+  $('run').addEventListener('click',run);
+  $('view').addEventListener('change',drawScene);
+  $('shape').addEventListener('change',drawScene);
+  $('thickness').addEventListener('input',drawScene);
+  $('play').addEventListener('click',()=>{
+    if(!histories)run();if(!histories)return;
+    playing=!playing;$('play').textContent=playing?'⏸ Duraklat':'▶ Animasyonu başlat';
+    if(playing)requestAnimationFrame(tick);
+  });
+  $('csv').addEventListener('click',()=>{
+    if(!histories)run();if(!histories)return;
+    const rows=[['source','material','formula','density_g_cm3','thickness_cm','decays','energy_keV','emission_probability_percent','simulated_photons'],...lines.map((line,i)=>['Eu-152',$('material').value,$('formula').value,$('density').value,$('thickness').value,histories,line.energy,line.p,counts[i]])];
+    const csv=rows.map(row=>row.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+    const a=document.createElement('a');a.href=url;a.download='R-UP_v1.2_Eu152_source.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  });
+  drawScene();drawChart();
+})();
+</script></body></html>
