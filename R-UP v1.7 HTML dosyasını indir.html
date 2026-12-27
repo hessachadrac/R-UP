@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>R-UP v1.7 | Research Workspace</title>
+<style>
+:root{font:16px system-ui;color:#17334a;background:#eaf1f7}*{box-sizing:border-box}body{margin:0}header{background:#103e62;color:white;padding:20px}main{max-width:1180px;margin:auto;padding:16px}nav{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}button{cursor:pointer;background:#156da8;color:white;border:0;border-radius:7px;padding:11px}nav button[aria-selected=true]{background:#064267;outline:3px solid #8dd7ff}section{background:white;border-radius:12px;padding:20px;margin:12px 0;box-shadow:0 2px 9px #c8d7e2}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}label{display:block;font-weight:600;font-size:14px}input,textarea,select{display:block;width:100%;padding:10px;margin-top:6px;border:1px solid #9cb4c7;border-radius:7px;font:inherit}textarea{min-height:110px}canvas{width:100%;height:330px;background:#071c30;border-radius:9px;touch-action:none}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid orange}.muted{color:#496377;font-size:14px;line-height:1.5}.error{color:#aa1f2a;font-weight:bold}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.metric{background:#e7f3fb;padding:12px;border-radius:8px}.metric strong{display:block;font-size:20px}table{border-collapse:collapse;width:100%}td,th{padding:8px;border-bottom:1px solid #adc4d3;text-align:left}[hidden]{display:none!important}@media(prefers-color-scheme:dark){:root{background:#0e1e2b;color:#eaf5fc}section{background:#20374b}.metric{background:#30516a}.muted{color:#c7d5e0}input,textarea,select{background:#122b3c;color:white}}
+</style>
+</head>
+<body>
+<header><h1>R-UP v1.7 Research Workspace</h1><p>Radiation Universal Platform | Eu-152 | Material Design, Transport and Analysis</p></header>
+<main>
+<nav aria-label="Workspace views">
+<button type="button" data-tab="setup" aria-selected="true">1. Material &amp; Source</button>
+<button type="button" data-tab="transport" aria-selected="false">2. Photon Interaction</button>
+<button type="button" data-tab="analysis" aria-selected="false">3. Energy Analysis &amp; Export</button>
+</nav>
+<section id="setup">
+<h2>Material composition and simulation setup</h2>
+<p class="muted">Enter one component per line, e.g. <code>NaCl 0.1</code> and <code>H2O 0.9</code>. Ratios are normalized to their sum. Mole and gram inputs are converted to mass fractions using molecular weights.</p>
+<div class="grid">
+<label>Composition<textarea id="composition">NaCl 0.1
+H2O 0.9</textarea></label>
+<label>Composition unit<select id="unit"><option value="fraction">Mass fraction</option><option value="percent">Mass percent</option><option value="gram">Grams</option><option value="mol">Moles</option></select></label>
+<label>Bulk density (g/cm³)<input id="density" type="number" value="1.2" min="0.000001" max="100" step="any"></label>
+<label>Thickness (cm)<input id="thickness" type="number" value="2" min="0" max="100" step="any"></label>
+<label>Photon histories<input id="histories" type="number" value="1000" min="1" max="100000" step="1"></label>
+<label>Geometry<select id="shape"><option value="slab">Slab</option><option value="cylinder">Cylinder</option><option value="sphere">Sphere</option></select></label>
+<label>Minimum photon energy (MeV)<input id="emin" type="number" value="0.001" min="0.001" max="100000" step="any"></label>
+<label>Maximum photon energy (MeV)<input id="emax" type="number" value="100000" min="0.001" max="100000" step="any"></label>
+<label>Energy points<input id="points" type="number" value="100" min="2" max="1000" step="1"></label>
+</div>
+<p><strong>Source:</strong> Europium-152. The energy range is a calculation grid, not a claim that Eu-152 emits at every energy in that range.</p>
+<button id="validate" type="button">Validate composition</button>
+<p id="message" role="status"></p>
+<div id="components" style="overflow-x:auto"></div>
+<p class="muted">No attenuation coefficients are requested. The physical calculation service must provide energy-dependent elemental cross sections, including shell-edge data, before shielding values can be produced for arbitrary materials.</p>
+</section>
+<section id="transport" hidden>
+<h2>Rotatable geometry and photon interaction</h2>
+<div class="grid"><button id="start" type="button">▶ Start visualization</button><button id="reset" type="button">Reset rotation</button><label>Zoom<input id="zoom" type="range" min="0.4" max="2.5" step="0.1" value="1"></label><label>View<select id="view"><option value="3">3D</option><option value="2">2D</option></select></label></div>
+<p></p><canvas id="scene" width="960" height="330" aria-label="Interactive geometry preview"></canvas>
+<p class="muted">Drag to rotate. This is a geometry and source-ray visualization only. Photoelectric absorption, Compton/Rayleigh scattering, pair production and energy deposition require a validated photon transport engine. The visualization does not invent interaction events.</p>
+</section>
+<section id="analysis" hidden>
+<h2>Energy-dependent attenuation and transmission</h2>
+<div class="grid"><label>Physics results CSV (optional, from validated calculation engine)<input id="csvinput" type="file" accept=".csv,text/csv"></label><button id="export" type="button">Download results CSV</button></div>
+<p class="muted">CSV columns: <code>energy_MeV,MAC_cm2_g</code>. Optional columns: <code>LAC_cm_inv,MFP_cm,HVL_cm,TVL_cm,RPE_percent,transmission_percent</code>. The interface calculates derived values from MAC and density. This is a temporary verified-results import, not a requirement to enter MAC manually.</p>
+<h3>LAC, MAC and MFP vs. photon energy</h3><canvas id="chart1" width="960" height="330"></canvas>
+<p class="muted">LAC (cm⁻¹), MAC (cm²/g) and MFP (cm) have different units. Each curve is normalized to its own maximum for display; actual values are preserved in the table and export.</p>
+<h3>Transmission vs. photon energy</h3><canvas id="chart2" width="960" height="330"></canvas>
+<div id="metrics" class="metrics"></div><div style="overflow-x:auto"><table id="results"></table></div>
+<p id="dataMessage" role="status">No verified attenuation results available for this composition. Graphs will not display fabricated values.</p>
+</section>
+</main>
+<script>
+(() => {
+'use strict';
+const $=id=>document.getElementById(id);
+const atomic={H:1.008,He:4.0026,Li:6.94,Be:9.0122,B:10.81,C:12.011,N:14.007,O:15.999,F:18.998,Ne:20.180,Na:22.990,Mg:24.305,Al:26.982,Si:28.085,P:30.974,S:32.06,Cl:35.45,Ar:39.948,K:39.098,Ca:40.078,Fe:55.845,Cu:63.546,Zn:65.38,Ag:107.868,Sn:118.71,I:126.904,Ba:137.327,W:183.84,Au:196.967,Pb:207.2,Bi:208.980};
+let rows=[],running=false,frame=0,angle=.5,tilt=.3,spin2=0,drag=null,validated=[];
+function num(id,min,max){const text=$(id).value.trim(),v=Number(text);if(!text||!Number.isFinite(v)||v<min||v>max)throw Error('Invalid '+id+'.');return v;}
+function molecularMass(formula){
+ const tokens=formula.match(/([A-Z][a-z]?)(\d*(?:\.\d+)?)/g);
+ if(!tokens||tokens.join('')!==formula)throw Error('Unsupported formula: '+formula+'. Use simple formulas without parentheses.');
+ let mass=0;for(const token of tokens){const m=token.match(/^([A-Z][a-z]?)(\d*(?:\.\d+)?)$/);if(!Object.hasOwn(atomic,m[1]))throw Error('Atomic mass not yet configured for '+m[1]);mass+=atomic[m[1]]*Number(m[2]||1);}return mass;
+}
+function validate(){try{
+ const unit=$('unit').value,lines=$('composition').value.trim().split(/\n+/).map(x=>x.trim()).filter(Boolean);
+ if(!lines.length||lines.length>50)throw Error('Enter 1–50 components.');
+ const data=lines.map(line=>{const match=line.match(/^([A-Z][A-Za-z0-9]*?)\s+([0-9]+(?:\.[0-9]+)?)$/);if(!match)throw Error('Use formula and amount, e.g. NaCl 0.1');const mass=molecularMass(match[1]);const amount=Number(match[2]);return {formula:match[1],mass,amount,weight:amount*(unit==='mol'?mass:1)};});
+ const total=data.reduce((a,b)=>a+b.weight,0);if(total<=0)throw Error('Total amount must be positive.');
+ validated=data.map(x=>({...x,fraction:x.weight/total}));
+ $('message').textContent='Composition parsed. '+validated.length+' component(s); mass fractions sum to 1.';
+ const table=document.createElement('table');table.innerHTML='<thead><tr><th>Formula</th><th>Molar mass (g/mol)</th><th>Mass fraction</th></tr></thead>';
+ for(const r of validated){const tr=document.createElement('tr');for(const text of [r.formula,r.mass.toFixed(4),r.fraction.toFixed(6)]){const td=document.createElement('td');td.textContent=text;tr.append(td);}table.append(tr);} $('components').replaceChildren(table);
+ return true;
+ }catch(e){validated=[];$('message').textContent=e.message;$('components').replaceChildren();return false;}}
+function drawScene(){const g=$('scene').getContext('2d');g.fillStyle='#071c30';g.fillRect(0,0,960,330);const zoom=Number($('zoom').value),shape=$('shape').value,thick=Math.max(0,Math.min(100,Number($('thickness').value)||0)),w=Math.max(5,Math.min(160,thick*22))*zoom;g.strokeStyle='#75d4fa';g.lineWidth=2;
+ if($('view').value==='2'){const pts=[[-w/2,-100],[w/2,-100],[w/2,100],[-w/2,100]].map(([x,y])=>[480+x*Math.cos(spin2)-y*Math.sin(spin2),160+x*Math.sin(spin2)+y*Math.cos(spin2)]);g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.stroke();}
+ else if(shape==='sphere'){g.beginPath();g.ellipse(480,160,w,110*zoom,angle,0,2*Math.PI);g.stroke();}
+ else if(shape==='cylinder'){g.beginPath();g.ellipse(480,160,w,110*zoom,angle,0,2*Math.PI);g.stroke();g.beginPath();g.ellipse(480,160,w*.4,110*zoom,angle,0,2*Math.PI);g.stroke();}
+ else{const verts=[];for(const x of [-w/2,w/2])for(const y of [-105*zoom,105*zoom])for(const z of [-100*zoom,100*zoom]){const X=x*Math.cos(angle)+z*Math.sin(angle),Z=-x*Math.sin(angle)+z*Math.cos(angle),Y=y*Math.cos(tilt)-Z*Math.sin(tilt),Z2=y*Math.sin(tilt)+Z*Math.cos(tilt),f=500/(500+Z2);verts.push([480+X*f,160+Y*f]);}g.beginPath();for(const [i,j] of [[0,1],[0,2],[0,4],[1,3],[1,5],[2,3],[2,6],[3,7],[4,5],[4,6],[5,7],[6,7]]){g.moveTo(...verts[i]);g.lineTo(...verts[j]);}g.stroke();}
+ g.strokeStyle='#ffdf68';for(let i=0;i<18;i++){const y=24+i*15,x=running?(frame*4+i*43)%960:270;g.beginPath();g.moveTo(Math.max(0,x-25),y);g.lineTo(x,y);g.stroke();}g.fillStyle='white';g.font='15px system-ui';g.fillText('Eu-152 source →',15,18);g.fillText('Drag to rotate | Zoom control above',15,312);
+}
+function tick(){if(!running)return;frame++;drawScene();requestAnimationFrame(tick);}
+const canvas=$('scene');canvas.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);});canvas.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag[0],dy=e.clientY-drag[1];drag=[e.clientX,e.clientY];if($('view').value==='2')spin2+=dx*.015;else{angle+=dx*.015;tilt+=dy*.015;}drawScene();});canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('pointercancel',()=>drag=null);
+$('start').addEventListener('click',()=>{running=!running;$('start').textContent=running?'⏸ Pause':'▶ Start visualization';if(running)requestAnimationFrame(tick);});$('reset').addEventListener('click',()=>{angle=.5;tilt=.3;spin2=0;drawScene();});['zoom','shape','view','thickness'].forEach(id=>$(id).addEventListener('input',drawScene));
+function drawGraph(id,curves){const g=$(id).getContext('2d');g.fillStyle='#071c30';g.fillRect(0,0,960,330);g.strokeStyle='#9bb5c7';g.beginPath();g.moveTo(70,30);g.lineTo(70,285);g.lineTo(920,285);g.stroke();g.fillStyle='white';g.font='15px system-ui';g.fillText('Photon energy (MeV, log scale)',660,315);if(!rows.length)return;const min=Math.log10(Math.min(...rows.map(r=>r.energy))),max=Math.log10(Math.max(...rows.map(r=>r.energy)));curves.forEach(([key,color],index)=>{const ymax=Math.max(...rows.map(r=>r[key]));g.strokeStyle=color;g.lineWidth=2;g.beginPath();rows.forEach((r,i)=>{const x=70+850*(max===min?.5:(Math.log10(r.energy)-min)/(max-min)),y=285-230*r[key]/(ymax||1);if(i===0)g.moveTo(x,y);else g.lineTo(x,y);});g.stroke();g.fillStyle=color;g.fillText(key,85+index*145,20);});}
+function render(){drawGraph('chart1',[['MAC','#ffe16b'],['LAC','#72d6ff'],['MFP','#ce9bff']]);drawGraph('chart2',[['transmission','#75e5aa']]);$('results').replaceChildren();$('metrics').replaceChildren();if(!rows.length)return;const header=document.createElement('tr');for(const k of ['Energy (MeV)','MAC','LAC','MFP','HVL','TVL','RPE (%)','T (%)']){const th=document.createElement('th');th.textContent=k;header.append(th);}$('results').append(header);for(const r of rows.slice(0,1000)){const tr=document.createElement('tr');for(const v of [r.energy,r.MAC,r.LAC,r.MFP,r.HVL,r.TVL,r.RPE,r.transmission*100]){const td=document.createElement('td');td.textContent=Number(v).toPrecision(6);tr.append(td);}$('results').append(tr);}}
+$('csvinput').addEventListener('change',async e=>{try{const f=e.target.files[0];if(!f)return;const text=await f.text(),lines=text.trim().split(/\r?\n/),heads=lines.shift().split(',').map(x=>x.trim()),ei=heads.indexOf('energy_MeV'),mi=heads.indexOf('MAC_cm2_g');if(ei<0||mi<0)throw Error('Required CSV columns: energy_MeV,MAC_cm2_g');const rho=num('density',.000001,100),thick=num('thickness',0,100);const data=lines.map(line=>{const cols=line.split(',');const energy=Number(cols[ei]),MAC=Number(cols[mi]);if(!Number.isFinite(energy)||energy<=0||!Number.isFinite(MAC)||MAC<=0)throw Error('Invalid energy or MAC in CSV');const LAC=rho*MAC,MFP=1/LAC,HVL=Math.LN2/LAC,TVL=Math.LN10/LAC,transmission=Math.exp(-LAC*thick);return {energy,MAC,LAC,MFP,HVL,TVL,transmission,RPE:100*(1-transmission)};}).sort((a,b)=>a.energy-b.energy);if(!data.length||data.length>1000)throw Error('CSV requires 1–1000 rows');rows=data;$('dataMessage').textContent=data.length+' verified-data rows imported; source provenance must be documented separately.';render();}catch(err){rows=[];$('dataMessage').textContent=err.message;render();}});
+$('export').addEventListener('click',()=>{if(!rows.length){$('dataMessage').textContent='No calculated results to export.';return;}const lines=[['energy_MeV','MAC_cm2_g','LAC_cm_inv','MFP_cm','HVL_cm','TVL_cm','RPE_percent','transmission_percent'],...rows.map(r=>[r.energy,r.MAC,r.LAC,r.MFP,r.HVL,r.TVL,r.RPE,r.transmission*100])];const blob=new Blob([lines.map(x=>x.join(',')).join('\r\n')],{type:'text/csv'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='R-UP_energy_results.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+document.querySelectorAll('[data-tab]').forEach(button=>button.addEventListener('click',()=>{for(const b of document.querySelectorAll('[data-tab]')){const active=b===button;b.setAttribute('aria-selected',String(active));$(b.dataset.tab).hidden=!active;}drawScene();render();}));
+$('validate').addEventListener('click',validate);validate();drawScene();render();
+})();
+</script>
+</body></html>
